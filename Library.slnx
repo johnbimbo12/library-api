@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Library.Domain/Library.Domain.csproj" />
+    <Project Path="src/Library.Service/Library.Service.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Library.UnitTests/Library.UnitTests.csproj" />
