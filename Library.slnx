@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Library.Contracts/Library.Contracts.csproj" />
     <Project Path="src/Library.Domain/Library.Domain.csproj" />
     <Project Path="src/Library.Service/Library.Service.csproj" />
   </Folder>

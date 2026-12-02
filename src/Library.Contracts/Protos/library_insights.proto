@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+option csharp_namespace = "Library.Contracts.Insights";
+
+package library.insights.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Read-side queries. The HTTP API is a client of this service; it does not touch the database.
+service LibraryInsights {
+  rpc GetMostBorrowedBooks (MostBorrowedBooksRequest) returns (MostBorrowedBooksReply);
+  rpc GetMostActiveUsers (MostActiveUsersRequest) returns (MostActiveUsersReply);
+  rpc GetReadingPace (ReadingPaceRequest) returns (ReadingPaceReply);
+  rpc GetAlsoBorrowed (AlsoBorrowedRequest) returns (AlsoBorrowedReply);
+}
+
+message MostBorrowedBooksRequest {
+  int32 limit = 1;
+}
+
+message BookBorrowCount {
+  int32 book_id = 1;
+  string title = 2;
+  string author = 3;
+  int32 loan_count = 4;
+}
+
+message MostBorrowedBooksReply {
+  repeated BookBorrowCount books = 1;
+}
+
+message MostActiveUsersRequest {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  int32 limit = 3;
+}
+
+message UserBorrowCount {
+  int32 user_id = 1;
+  string name = 2;
+  int32 loan_count = 3;
+}
+
+message MostActiveUsersReply {
+  repeated UserBorrowCount users = 1;
+}
+
+message ReadingPaceRequest {
+  int32 user_id = 1;
+}
+
+message ReadingPaceReply {
+  int32 user_id = 1;
+  string name = 2;
+  optional double pages_per_day = 3;
+  int32 total_pages_read = 4;
+  double total_reading_days = 5;
+  int32 completed_loans = 6;
+  int32 open_loans_excluded = 7;
+  int32 invalid_loans_excluded = 8;
+  string assumption = 9;
+}
+
+message AlsoBorrowedRequest {
+  int32 book_id = 1;
+  int32 limit = 2;
+}
+
+message AlsoBorrowedBook {
+  int32 book_id = 1;
+  string title = 2;
+  string author = 3;
+  int32 shared_borrower_count = 4;
+}
+
+message AlsoBorrowedReply {
+  repeated AlsoBorrowedBook books = 1;
+}
