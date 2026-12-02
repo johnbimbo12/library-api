@@ -8,6 +8,7 @@ public static class InsightEndpointRouteBuilderExtensions
         group.MapMostBorrowed();
         group.MapMostActiveUsers();
         group.MapReadingPace();
+        group.MapAlsoBorrowed();
         return endpoints;
     }
 }
