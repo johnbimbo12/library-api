@@ -1,6 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
-using Library.Api.Insights;
 
 namespace Library.SystemTests;
 
@@ -10,116 +8,205 @@ public class LibrarySystemTests(LibrarySystemFixture fixture)
     [Fact]
     public async Task Most_borrowed_matches_the_demo_catalog()
     {
-        var books = await fixture.GetAsync<BookBorrowCountResponse[]>("/api/books/most-borrowed?limit=10");
+        using var document = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            """
+            query {
+              mostBorrowedBooks(limit: 10) {
+                book { id title author }
+                loanCount
+              }
+            }
+            """);
 
-        Assert.Equal(DemoOracle.MostBorrowed(10), books);
+        Assert.Equal(
+            DemoOracle.MostBorrowed(10),
+            GraphQlClient.BorrowedBooks(document, "mostBorrowedBooks", "loanCount"));
     }
 
     [Fact]
     public async Task Most_active_in_2024_matches_the_demo_catalog()
     {
-        var users = await fixture.GetAsync<UserBorrowCountResponse[]>(
-            "/api/users/most-active?from=2024-01-01&to=2024-12-31&limit=10");
+        using var document = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            """
+            query {
+              mostActiveUsers(from: "2024-01-01", to: "2024-12-31", limit: 10) {
+                user { id name }
+                loanCount
+              }
+            }
+            """);
 
-        Assert.Equal(DemoOracle.MostActive(new DateOnly(2024, 1, 1), new DateOnly(2024, 12, 31), 10), users);
+        Assert.Equal(
+            DemoOracle.MostActive(new DateOnly(2024, 1, 1), new DateOnly(2024, 12, 31), 10),
+            GraphQlClient.ActiveUsers(document));
     }
 
     [Fact]
     public async Task Most_active_in_2023_is_only_the_checkout_from_that_year()
     {
-        var users = await fixture.GetAsync<UserBorrowCountResponse[]>(
-            "/api/users/most-active?from=2023-01-01&to=2023-12-31");
+        using var document = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            """
+            query {
+              mostActiveUsers(from: "2023-01-01", to: "2023-12-31") {
+                user { id name }
+                loanCount
+              }
+            }
+            """);
 
+        var users = GraphQlClient.ActiveUsers(document);
         Assert.Equal(DemoOracle.MostActive(new DateOnly(2023, 1, 1), new DateOnly(2023, 12, 31), 10), users);
-        var only = Assert.Single(users!);
+        var only = Assert.Single(users);
         Assert.Equal("Grace Hopper", only.Name);
     }
 
     [Fact]
     public async Task Reading_pace_for_ada_matches_the_calculator_and_excludes_her_open_loan()
     {
-        var body = await fixture.GetAsync<ReadingPaceResponse>("/api/users/1/reading-pace");
+        using var document = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            """
+            query {
+              readingPace(userId: 1) {
+                user { id name }
+                pagesPerDay
+                totalPagesRead
+                totalReadingDays
+                completedLoans
+                openLoansExcluded
+                invalidLoansExcluded
+                assumption
+              }
+            }
+            """);
+        var pace = document.RootElement.GetProperty("data").GetProperty("readingPace");
         var expected = DemoOracle.Pace(1);
 
-        Assert.NotNull(body);
-        Assert.Equal("Ada Lovelace", body.Name);
-        Assert.Equal(expected.PagesPerDay, body.PagesPerDay);
-        Assert.Equal(expected.TotalPagesRead, body.TotalPagesRead);
-        Assert.Equal(expected.TotalReadingDays, body.TotalReadingDays);
-        Assert.Equal(expected.CompletedLoans, body.CompletedLoans);
-        Assert.Equal(expected.OpenLoansExcluded, body.OpenLoansExcluded);
-        Assert.Equal(1, body.OpenLoansExcluded);
-        Assert.Equal(ReadingPaceCalculatorAssumption(), body.Assumption);
+        Assert.Equal("Ada Lovelace", pace.GetProperty("user").GetProperty("name").GetString());
+        Assert.Equal(expected.PagesPerDay, pace.GetProperty("pagesPerDay").GetDouble());
+        Assert.Equal(expected.TotalPagesRead, pace.GetProperty("totalPagesRead").GetInt32());
+        Assert.Equal(expected.TotalReadingDays, pace.GetProperty("totalReadingDays").GetDouble());
+        Assert.Equal(expected.CompletedLoans, pace.GetProperty("completedLoans").GetInt32());
+        Assert.Equal(1, pace.GetProperty("openLoansExcluded").GetInt32());
+        Assert.Equal(expected.OpenLoansExcluded, pace.GetProperty("openLoansExcluded").GetInt32());
+        Assert.Equal(ReadingPaceCalculatorAssumption(), pace.GetProperty("assumption").GetString());
     }
 
     [Fact]
     public async Task Reading_pace_for_a_single_completed_loan_is_exact()
     {
-        var body = await fixture.GetAsync<ReadingPaceResponse>("/api/users/5/reading-pace");
+        using var document = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            """
+            query {
+              readingPace(userId: 5) {
+                user { name }
+                pagesPerDay
+                openLoansExcluded
+              }
+            }
+            """);
+        var pace = document.RootElement.GetProperty("data").GetProperty("readingPace");
         var expected = DemoOracle.Pace(5);
 
-        Assert.NotNull(body);
-        Assert.Equal("Barbara Liskov", body.Name);
-        Assert.Equal(expected.PagesPerDay, body.PagesPerDay);
-        Assert.Equal(0, body.OpenLoansExcluded);
+        Assert.Equal("Barbara Liskov", pace.GetProperty("user").GetProperty("name").GetString());
+        Assert.Equal(expected.PagesPerDay, pace.GetProperty("pagesPerDay").GetDouble());
+        Assert.Equal(0, pace.GetProperty("openLoansExcluded").GetInt32());
     }
 
     [Fact]
     public async Task Also_borrowed_for_dune_matches_the_demo_catalog()
     {
-        var books = await fixture.GetAsync<AlsoBorrowedResponse[]>("/api/books/2/also-borrowed?limit=10");
+        using var document = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            """
+            query {
+              alsoBorrowed(bookId: 2, limit: 10) {
+                book { id title author }
+                sharedBorrowerCount
+              }
+            }
+            """);
 
-        Assert.Equal(DemoOracle.AlsoBorrowed(2, 10), books);
+        Assert.Equal(
+            DemoOracle.AlsoBorrowed(2, 10),
+            GraphQlClient.BorrowedBooks(document, "alsoBorrowed", "sharedBorrowerCount"));
     }
 
     [Fact]
     public async Task Also_borrowed_is_empty_when_the_only_reader_borrowed_nothing_else()
     {
-        var books = await fixture.GetAsync<AlsoBorrowedResponse[]>("/api/books/7/also-borrowed");
+        using var document = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            """
+            query {
+              alsoBorrowed(bookId: 7) {
+                book { id }
+                sharedBorrowerCount
+              }
+            }
+            """);
 
-        Assert.NotNull(books);
-        Assert.Empty(books);
+        Assert.Empty(GraphQlClient.BorrowedBooks(document, "alsoBorrowed", "sharedBorrowerCount"));
     }
 
     [Fact]
-    public async Task Unknown_user_and_book_are_problem_details()
+    public async Task Unknown_user_and_book_are_graphql_not_found_errors()
     {
-        var user = await fixture.Client.GetAsync("/api/users/999/reading-pace");
-        var book = await fixture.Client.GetAsync("/api/books/999/also-borrowed");
+        using var user = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            "query { readingPace(userId: 999) { pagesPerDay } }");
+        using var book = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            "query { alsoBorrowed(bookId: 999) { sharedBorrowerCount } }");
 
-        Assert.Equal(HttpStatusCode.NotFound, user.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, book.StatusCode);
-        Assert.Equal("application/problem+json", user.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("999", await user.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal("NOT_FOUND", GraphQlClient.RequireErrorCode(user));
+        Assert.Contains("999", GraphQlClient.RequireErrorMessage(user), StringComparison.Ordinal);
+        Assert.Equal("NOT_FOUND", GraphQlClient.RequireErrorCode(book));
+        Assert.Contains("999", GraphQlClient.RequireErrorMessage(book), StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("/api/books/most-borrowed?limit=0")]
-    [InlineData("/api/books/most-borrowed?limit=101")]
-    [InlineData("/api/users/most-active?from=2024-05-01&to=2024-01-01")]
-    [InlineData("/api/users/most-active?to=2024-01-01")]
-    [InlineData("/api/users/0/reading-pace")]
-    public async Task Invalid_queries_are_problem_details(string url)
+    [InlineData("query { mostBorrowedBooks(limit: 0) { loanCount } }")]
+    [InlineData("query { mostBorrowedBooks(limit: 101) { loanCount } }")]
+    [InlineData("query { mostActiveUsers(from: \"2024-05-01\", to: \"2024-01-01\") { loanCount } }")]
+    [InlineData("query { readingPace(userId: 0) { pagesPerDay } }")]
+    [InlineData("query { alsoBorrowed(bookId: 0) { sharedBorrowerCount } }")]
+    public async Task Invalid_queries_use_the_bad_user_input_code(string query)
     {
-        var response = await fixture.Client.GetAsync(url);
+        using var document = await GraphQlClient.ExecuteAsync(fixture.Client, query);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("BAD_USER_INPUT", GraphQlClient.RequireErrorCode(document));
     }
 
     [Fact]
-    public async Task Health_and_the_open_api_document_are_available()
+    public async Task Health_and_the_graphql_playground_are_available()
     {
         var health = await fixture.Client.GetAsync("/health");
-        var swagger = await fixture.Client.GetAsync("/swagger/v1/swagger.json");
-        var document = await swagger.Content.ReadAsStringAsync();
+        using var playgroundRequest = new HttpRequestMessage(HttpMethod.Get, "/graphql");
+        playgroundRequest.Headers.Accept.ParseAdd("text/html");
+        var playground = await fixture.Client.SendAsync(playgroundRequest);
+        var html = await playground.Content.ReadAsStringAsync();
+
+        using var schema = await GraphQlClient.ExecuteAsync(
+            fixture.Client,
+            "{ __schema { queryType { fields { name } } } }");
+        var fields = schema.RootElement
+            .GetProperty("data").GetProperty("__schema").GetProperty("queryType").GetProperty("fields")
+            .EnumerateArray()
+            .Select(field => field.GetProperty("name").GetString())
+            .ToArray();
 
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, swagger.StatusCode);
-        Assert.Contains("/api/books/most-borrowed", document, StringComparison.Ordinal);
-        Assert.Contains("/api/users/most-active", document, StringComparison.Ordinal);
-        Assert.Contains("/api/users/{userId}/reading-pace", document, StringComparison.Ordinal);
-        Assert.Contains("/api/books/{bookId}/also-borrowed", document, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, playground.StatusCode);
+        Assert.Contains("Nitro", html, StringComparison.Ordinal);
+        Assert.Contains("mostBorrowedBooks", fields);
+        Assert.Contains("mostActiveUsers", fields);
+        Assert.Contains("readingPace", fields);
+        Assert.Contains("alsoBorrowed", fields);
     }
 
     private static string ReadingPaceCalculatorAssumption() =>

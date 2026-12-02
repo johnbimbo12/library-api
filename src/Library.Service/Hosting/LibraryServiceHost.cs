@@ -12,7 +12,7 @@ public static class LibraryServiceHost
     public static WebApplication Create(string[] args, Action<WebApplicationBuilder>? configure = null) =>
         Create(new WebApplicationOptions { Args = args }, configure);
 
-    public static WebApplication CreateForEndToEndTests(string sqlitePath)
+    public static WebApplication CreateForEndToEndTests(string sqlitePath, bool seed = true)
     {
         var contentRoot = Directory.CreateTempSubdirectory("library-service-").FullName;
         return Create(
@@ -22,7 +22,7 @@ public static class LibraryServiceHost
                 [
                     "--Database:Provider", "Sqlite",
                     "--Database:ConnectionString", $"Data Source={sqlitePath}",
-                    "--Seed:Enabled", "true",
+                    "--Seed:Enabled", seed ? "true" : "false",
                 ],
                 ContentRootPath = contentRoot,
             },
