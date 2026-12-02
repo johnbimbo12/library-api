@@ -1,3 +1,4 @@
+using Library.Api.GraphQL;
 using Library.Api.Grpc;
 using Library.Api.Insights;
 using Library.Contracts.Insights;
@@ -46,6 +47,11 @@ public partial class Program
             options.Address = new Uri(serviceAddress);
         });
 
+        builder.Services
+            .AddGraphQLServer()
+            .AddQueryType<InsightQuery>()
+            .ModifyRequestOptions(options => options.IncludeExceptionDetails = false);
+
         var app = builder.Build();
         app.UseExceptionHandler();
         app.UseSwagger();
@@ -55,10 +61,12 @@ public partial class Program
             ui.RoutePrefix = "swagger";
         });
 
-        app.MapGet("/", () => Results.Redirect("/swagger"))
-            .ExcludeFromDescription();
-        app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
-            .ExcludeFromDescription();
+        app.MapGet("/", () => Results.Redirect("/graphql"));
+        app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+        app.MapGraphQL("/graphql").WithOptions(options =>
+        {
+            options.Tool.Enable = true;
+        });
         app.MapInsightEndpoints();
         app.Run();
     }
