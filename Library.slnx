@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Library.Domain/Library.Domain.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Library.UnitTests/Library.UnitTests.csproj" />
+  </Folder>
 </Solution>
