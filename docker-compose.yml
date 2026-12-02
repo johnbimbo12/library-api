@@ -1,0 +1,44 @@
+name: library
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: library
+      POSTGRES_PASSWORD: library
+      POSTGRES_DB: library
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U library -d library"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  library-service:
+    build:
+      context: .
+      dockerfile: src/Library.Service/Dockerfile
+    environment:
+      Database__Provider: Postgres
+      Database__ConnectionString: Host=postgres;Port=5432;Database=library;Username=library;Password=library
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "8081:8081"
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  library-api:
+    build:
+      context: .
+      dockerfile: src/Library.Api/Dockerfile
+    environment:
+      Grpc__ServiceAddress: http://library-service:8081
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "8080:8080"
+    depends_on:
+      library-service:
+        condition: service_healthy
