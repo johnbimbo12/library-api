@@ -7,6 +7,7 @@ public static class InsightEndpointRouteBuilderExtensions
         var group = endpoints.MapGroup("/api").WithTags("Insights");
         group.MapMostBorrowed();
         group.MapMostActiveUsers();
+        group.MapReadingPace();
         return endpoints;
     }
 }
